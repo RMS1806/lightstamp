@@ -19,7 +19,7 @@ const WINDOW = 60; // how far around the claimed time we look
 const ICONS = {
   good: 'M4 13l5 5L20 6', // tick
   bad: 'M5 5l14 14M19 5L5 19', // cross
-  open: 'M12 4v10M12 19v1', // exclamation
+  open: 'M12 3v11.5M12 18v3.4', // exclamation
 };
 export function headline(text, state = '') {
   $('verdict').hidden = false;
