@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chipsOf, colorOf, roundAt, roundTime } from '../src/code.js';
-import { decode, template, toSignals } from '../src/decode.js';
+import { decode, examine, template, toSignals } from '../src/decode.js';
 import { beacon, cut, film } from './sim.js';
 
 const START = 1798390000.4;
@@ -37,6 +37,29 @@ test('ordinary video never earns a time', () => {
 test('light from another day does not match this claim', () => {
   const other = beacon(START - 130, START + 200, 'another day');
   assert.equal(coded(run(film({ start: START, seconds: 30, rounds: other }))).length, 0);
+});
+test('footage spliced into the middle is not part of the take', () => {
+  // Regression: up to ten seconds of unlit footage used to pass as one unbroken take.
+  for (const length of [4, 6, 10]) {
+    const own = film({ start: START, seconds: 30, rounds });
+    const other = film({ start: START, seconds: 30, rounds: null, seed: 9 });
+    const r = examine(toSignals(own.map((f, i) => (f.t >= 12 && f.t < 12 + length ? other[i] : f))), tpl);
+    assert.equal(r.verdict, 'cut');
+    const gap = r.segments.find((s) => s.filmedAt === null);
+    near(gap.start, 12, 1);
+    near(gap.end, 12 + length, 1);
+  }
+});
+test('a mirrored selfie still gives the time', () => {
+  // Regression: a sample clip passed mirrored by luck, the next one did not.
+  const flip = (f) => {
+    const rgb = new Float32Array(f.rgb.length);
+    for (let k = 0; k < 576; k++) for (let c = 0; c < 3; c++) rgb[(k - (k % 32) + 31 - (k % 32)) * 3 + c] = f.rgb[k * 3 + c];
+    return { t: f.t, rgb };
+  };
+  const s = coded(run(film({ start: START, seconds: 30, rounds }).map(flip)));
+  assert.equal(s.length, 1);
+  near(s[0].filmedAt - s[0].start, START, 0.2);
 });
 test('a repeating pattern no screen ever lit is refused', () => {
   // Regression: a camera test card once earned a filming time because the first guess was free.

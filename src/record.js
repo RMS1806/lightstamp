@@ -17,6 +17,7 @@ let stream; let stand; let frames = []; let recorder; let startedAt; let timer; 
 export function openRecorder() {
   $('setup').hidden = false;
   $('rolling').hidden = true;
+  cam.hidden = true;
   $('recerror').textContent = '';
   box.showModal();
   const mine = ++session;
@@ -25,8 +26,10 @@ export function openRecorder() {
     const rolling = !$('rolling').hidden;
     const l = rolling && lightNow();
     const [a, b] = l ? [colorOf(l[0], l[1]), colorOf(l[2], l[3])] : [colorOf(0, 0), colorOf(0, 0)];
-    $('hl').style.background = css(a);
-    $('hr').style.background = css(b);
+    // The 3D head is the choice for people who cannot take flicker: light the head, never the screen.
+    const calm = stand || !rolling;
+    $('hl').style.background = css(calm ? colorOf(0, 0) : a);
+    $('hr').style.background = css(calm ? colorOf(0, 0) : b);
     stand?.render(a, b, performance.now() / 1000);
     raf = requestAnimationFrame(tick);
   };
@@ -38,15 +41,22 @@ async function ready(getStream) {
   $('usecam').disabled = $('usehead').disabled = true;
   try {
     const got = await getStream();
-    if (mine !== session) return got.getTracks().forEach((t) => t.stop()); // closed while the camera was starting
+    if (mine !== session) { // closed while the camera was starting
+      got.getTracks().forEach((t) => t.stop());
+      stand?.dispose();
+      stand = null;
+      return;
+    }
     stream = got;
     cam.srcObject = stream;
+    cam.hidden = false;
     await cam.play();
     $('setup').hidden = true;
     $('rolling').hidden = false;
     $('go').textContent = 'Start recording';
-    $('go').disabled = false;
-    $('prompt').textContent = 'Say what you want on the record';
+    $('go').disabled = !lightNow(); // nothing to record until the beacon has light to give
+    ($('go').disabled ? $('closerec') : $('go')).focus();
+    $('prompt').textContent = stream.getAudioTracks().length || stand ? 'Say what you want on the record' : 'No microphone, so this clip will be silent';
     box.requestFullscreen?.().catch(() => {}); // more screen means more light
     frames = [];
     const grid = gridReader();
@@ -71,6 +81,7 @@ function report() {
     $('go').disabled = s < MIN;
     if (s > MAX) stop();
   }
+  if (!recorder) $('go').disabled = !lightNow();
   if (frames.length < 48) return;
   if (!lightNow()) { $('metertext').textContent = 'Waiting for the beacon'; return; }
   const v = strength(frames, chips);
@@ -80,9 +91,8 @@ function report() {
 
 $('usecam').onclick = () => ready(async () => {
   const video = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
-  try { return await navigator.mediaDevices.getUserMedia({ video, audio: true }); } catch (e) {
-    if (e.name !== 'NotFoundError') throw e;
-    return navigator.mediaDevices.getUserMedia({ video }); // a camera without a microphone still works
+  try { return await navigator.mediaDevices.getUserMedia({ video, audio: true }); } catch {
+    return navigator.mediaDevices.getUserMedia({ video }); // a camera without a microphone still works; a second refusal is about the camera
   }
 });
 $('usehead').onclick = () => ready(async () => {
@@ -96,21 +106,19 @@ $('go').onclick = () => {
   const type = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
   const parts = [];
   const mine = session;
-  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5e6 });
+  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
   recorder.ondataavailable = (e) => parts.push(e.data);
   recorder.onerror = () => { $('recerror').textContent = 'The recording stopped unexpectedly. Try again.'; };
-  recorder.onstop = async () => {
+  recorder.onstop = () => {
     if (mine !== session) return; // closed without finishing: drop it
     const kind = type.split(';')[0];
     const blob = new Blob(parts, { type: kind });
     const claim = startedAt;
     const wantSeal = $('autoseal').checked;
     close();
-    document.getElementById('bench').scrollIntoView();
+    $('verdict').scrollIntoView();
     $('source').textContent = 'This is the clip you just recorded. Tamper with it and see what happens.';
-    let sealed = null;
-    if (wantSeal) sealed = await seal(await blob.arrayBuffer()).catch(() => null);
-    open({ blob, claim, sealed, name: `lightstamp-${Math.floor(claim)}.${kind === 'video/mp4' ? 'mp4' : 'webm'}` });
+    open({ blob, claim, sealing: wantSeal ? blob.arrayBuffer().then(seal) : null, name: `lightstamp-${Math.floor(claim)}.${kind === 'video/mp4' ? 'mp4' : 'webm'}` });
   };
   recorder.start();
   startedAt = now();

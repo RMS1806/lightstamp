@@ -3,7 +3,7 @@ import { colorOf, css, roundShownAt } from './code.js';
 import { chips, hexOf, lightNow, now, preload, start, status } from './beacon.js';
 import { createHead } from './head.js';
 import { liveTape } from './tape.js';
-import { draw, open } from './bench.js';
+import { draw, hasClip, headline, open, replay } from './bench.js';
 import { openRecorder } from './record.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,7 +26,7 @@ document.querySelectorAll('main > section').forEach((s) => watch.observe(s));
 
 // The page itself drifts slowly towards the round's first colours; only the head wears the fast code.
 const ground = [colorOf(1, -0.4), colorOf(-1, 0.6)];
-let last = 0; let round = 0; let still = null; let ease = 1;
+let last = 0; let round = 0; let still = null; let ease = 1; let frozen = false;
 function frame() {
   requestAnimationFrame(frame);
   if ($('rec').open) return;
@@ -42,7 +42,8 @@ function frame() {
   const r = roundShownAt(t);
   const c = chips.get(r);
   const slow = chips.get(r - (r % 4)) ?? c; // the page changes colour every 12 seconds
-  if (c && !held) {
+  if (c && (!held || !frozen)) {
+    frozen = held;
     [[slow[0][0], slow[0][1]], [slow[0][2], slow[0][3]]].forEach(([p, q], i) => {
       const to = colorOf(p, q);
       ground[i] = ground[i].map((v, k) => v + (to[k] - v) * ease);
@@ -55,12 +56,16 @@ function frame() {
     $('swl').style.background = css(colorOf(l[0], l[1]));
     $('swr').style.background = css(colorOf(l[2], l[3]));
   }
+  if (held && frozen && round) {
+    if (!$('clock').textContent.startsWith('Held')) $('clock').textContent = `Held at ${new Date(t * 1000).toLocaleTimeString()}`;
+    return;
+  }
   if (c && r !== round) {
     round = r;
     $('hex').textContent = `${hexOf(r).slice(0, 16)}`;
-    $('round').textContent = `Beacon round ${r.toLocaleString()}`;
+    $('round').textContent = `Public random number ${r.toLocaleString()}`;
   }
-  $('clock').textContent = status.live ? `The light right now, ${new Date(t * 1000).toLocaleTimeString()}` : 'Cannot reach the beacon. Retrying';
+  $('clock').textContent = status.live ? `The light right now, ${new Date(t * 1000).toLocaleTimeString()}` : status.failed ? 'Cannot reach the random number network. Retrying' : 'Reaching the random number network';
 }
 frame();
 
@@ -74,16 +79,18 @@ $('file').onchange = (e) => { take(e.target.files[0]); e.target.value = ''; };
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => { e.preventDefault(); if (!$('rec').open && e.dataTransfer.files[0]) { $('bench').scrollIntoView(); take(e.dataTransfer.files[0]); } });
 
-// The sample waits until someone scrolls to it, unless they brought their own clip first.
-let touched = false;
-document.querySelectorAll('[data-record], #file').forEach((x) => x.addEventListener('click', () => { touched = true; }));
-new IntersectionObserver(async ([e], o) => {
-  if (!e.isIntersecting) return;
-  o.disconnect();
+// The sample loads early so it is ready by the time someone scrolls down, unless they brought their own clip first.
+async function loadSample() {
+  if (hasClip()) return;
   try {
+    headline('Loading the sample');
     const meta = await (await fetch('/sample.json')).json();
     preload(meta.rounds);
     const blob = await (await fetch('/sample.mp4')).blob();
-    if (!touched) open({ blob, name: 'sample', claim: meta.claim, sample: true });
-  } catch { $('busy').textContent = 'The sample did not load. Record a clip or check a video instead.'; }
-}, { rootMargin: '200px' }).observe($('bench'));
+    if (hasClip()) return;
+    if (meta.about) $('source').textContent = meta.about;
+    open({ blob, name: 'sample', claim: meta.claim, sample: true });
+  } catch { if (!hasClip()) headline('The sample did not load. Record a clip or check a video instead.'); }
+}
+setTimeout(loadSample, 1500);
+new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); replay(); } }, { threshold: 0.4 }).observe(document.querySelector('.work'));

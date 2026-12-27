@@ -27,7 +27,7 @@ async function ask(path) {
 export async function load(from, to) {
   const want = [];
   // The future has no beacon yet: stop at the newest published round.
-  for (let r = roundShownAt(from) - 1; r <= Math.min(roundShownAt(to) + 1, roundAt(now()) - 1); r++) if (!known.has(r)) want.push(r);
+  for (let r = Math.max(1, roundShownAt(from) - 1); r <= Math.min(roundShownAt(to) + 1, roundAt(now()) - 1); r++) if (!known.has(r)) want.push(r);
   let i = 0;
   await Promise.all(Array.from({ length: 12 }, async () => { while (i < want.length) await ask(want[i++]); }));
 }
@@ -35,20 +35,25 @@ export function preload(list) {
   for (const [r, hex] of list) known.set(r, { hex, chips: chipsOf(hex) });
 }
 
-export const status = { live: false };
+export const status = { live: false, failed: false };
 export async function start() {
-  try {
-    const latest = roundTime(await ask('latest'));
-    // The newest round is 0 to 3 s old. Anything well outside that means this computer's clock is wrong.
-    if (Math.abs(Date.now() / 1000 - latest - 1.5) > 4) skew = latest + 1.5 - Date.now() / 1000;
-  } catch { /* the loop below keeps trying */ }
+  // Without the beacon's own time a wrong computer clock would go unnoticed, so nothing starts before this answers.
+  for (let ok = false; !ok;) {
+    try {
+      const latest = roundTime(await ask('latest'));
+      // The newest round is 0 to 3 s old. Anything well outside that means this computer's clock is wrong.
+      if (Math.abs(Date.now() / 1000 - latest - 1.5) > 4) skew = latest + 1.5 - Date.now() / 1000;
+      ok = true;
+    } catch { status.failed = true; await new Promise((next) => setTimeout(next, 2000)); }
+  }
   load(now() - 40, now()).catch(() => {}); // recent past, for the tape
   for (;;) {
     const r = roundAt(now());
     try {
-      if (!known.has(r)) await ask(r);
+      await Promise.all([r - 1, r].filter((k) => !known.has(k)).map(ask));
       status.live = true;
-    } catch { status.live = chips.get(roundShownAt(now())) !== undefined; }
+      status.failed = false;
+    } catch { status.live = chips.get(roundShownAt(now())) !== undefined; status.failed = !status.live; }
     await new Promise((ok) => setTimeout(ok, Math.max(400, (roundTime(roundAt(now()) + 1) - now()) * 1000 + 250)));
   }
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lightstamp: prove when a video was filmed</title>
-<meta name="description" content="Your screen lights your face with a colour code nobody could have known three seconds earlier. The video keeps it, and anyone can read the time back.">
+<meta name="description" content="Your screen lights your face with a colour code that did not exist ten seconds ago. The video keeps it, and anyone can read the time back.">
 <meta name="theme-color" content="#15121c">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/src/style.css">
@@ -20,10 +20,10 @@
     <canvas id="head" role="img" aria-label="A plaster head lit from both sides by the colours the beacon is publishing right now"></canvas>
     <div class="say">
       <h1 id="title">Prove when your video was filmed</h1>
-      <p>Your screen lights your face with a colour code that nobody on Earth could have known three seconds earlier. The video keeps the light, so anyone can read the time back from it.</p>
+      <p>Your screen lights your face with a colour code that did not exist ten seconds ago. The video keeps the light, so anyone can read the time back from it. It is for statements, witness accounts and messages that nobody should be able to cut or redate.</p>
       <div class="acts"><button class="solid" data-record>Record a clip</button><a class="line" href="#bench">Check a video</a></div>
     </div>
-    <figure class="now"><canvas id="tape" aria-hidden="true"></canvas><figcaption><span id="clock">Reaching the beacon</span><span id="round"></span></figcaption></figure>
+    <figure class="now"><canvas id="tape" aria-hidden="true"></canvas><figcaption><span id="clock">Reaching the random number network</span><span id="round"></span></figcaption></figure>
   </section>
 
   <section class="how" aria-labelledby="how">
@@ -35,7 +35,7 @@
 
   <section class="bench" id="bench" aria-labelledby="benchtitle">
     <div class="benchhead">
-      <h2 id="benchtitle">Now try to fool it</h2>
+      <h2 id="benchtitle">See it work, then try to fool it</h2>
       <p id="source">This is the sample clip: a 3D head, filmed by the app under real beacon light. Use your own for the full effect.</p>
       <div class="acts"><button class="solid light" data-record>Record a clip</button><label class="line light">Check a video<input id="file" type="file" accept="video/*"></label></div>
     </div>
@@ -44,11 +44,10 @@
       <input id="claim" type="datetime-local" step="1" required>
       <button class="solid light">Read the light</button>
     </form>
-    <div class="verdict" id="verdict" hidden><div aria-live="polite"><h3></h3><p></p><p class="sealline"></p></div><div class="acts"><button id="save" class="line light" hidden>Save the video</button><button id="sealnow" class="line light" hidden>Seal it now</button></div></div>
+    <div class="verdict" id="verdict" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg><div role="status"><h3></h3><p></p><p class="sealline"></p></div><div class="acts"><button id="save" class="line light" hidden>Save the video</button><button id="sealnow" class="line light" hidden>Seal it now</button><button id="retry" class="line light" hidden>Try again</button></div></div>
     <div class="work">
       <div class="stage">
         <canvas id="view" width="1280" height="720" role="img" aria-label="The clip being checked"></canvas>
-        <p id="busy" role="status"></p>
       </div>
       <div class="attacks" role="group" aria-label="Ways to tamper with this clip">
         <button data-attack="none" aria-pressed="true"><b>Leave it alone</b><span>The clip as it was filmed</span></button>
@@ -61,9 +60,20 @@
     </div>
     <div class="ctrl">
       <button id="play" class="round" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l14 8-14 8z"/></svg></button>
+      <div class="rows" aria-hidden="true"><span>Published</span><span>On the face</span></div>
       <div class="track"><canvas id="read" aria-hidden="true"></canvas><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position in the clip"></div>
     </div>
-    <div class="legend"><p>Top band: what the beacon published. Bottom band: what came back off the face.</p><label class="check"><input id="only" type="checkbox" checked>Show only where the light landed</label></div>
+    <div class="legend"><p id="match"></p><label class="check"><input id="only" type="checkbox" checked>Show only where the light landed</label></div>
+  </section>
+
+  <section class="tests" aria-labelledby="teststitle">
+    <h2 id="teststitle">What testing changed</h2>
+    <dl>
+      <div><dt>It said yes to a test card</dt><dd>We pointed it at a camera test pattern that no screen had ever lit, and it announced a filming time. The search was getting its first guess for free. Now every guess costs, and there is a minimum score.</dd></div>
+      <div><dt>It accused people of moving</dt><dd>A swaying head uncovers wall, and wall does not follow the light. Now a pasted area only counts if lit skin surrounds it.</dd></div>
+      <div><dt>It missed ten seconds of someone else</dt><dd>Footage spliced into the middle passed as one take. Now three seconds that ignore the light break the take.</dd></div>
+      <div><dt>Then we tried to break it again</dt><dd>1,050 wrong codes on seven video files: none accepted. The sample still reads correctly after shrinking to 640 x 360 and heavy compression. Different skin tones have only been tested in a simulator so far.</dd></div>
+    </dl>
   </section>
 
   <section class="limits" aria-labelledby="limitstitle">
@@ -77,9 +87,9 @@
       </div>
       <div>
         <h3>It does not say "true"</h3>
-        <p>It tells you when a clip was filmed and whether it was altered afterwards. It cannot tell you whether the person is honest, or who they are.</p>
+        <p>It finds cuts, joins and large pasted areas in the picture. It does not check the sound, it can miss small edits, and it cannot tell you who the person is or whether they are honest.</p>
         <h3>It needs a screen near a face</h3>
-        <p>Sit within arm's length, turn the brightness up and dim the room. Bright daylight drowns the code. The meter shows how much is getting through before you rely on it.</p>
+        <p>Sit within arm's length, turn the brightness up and dim the room, but leave one lamp on. Bright daylight drowns the code. The meter shows how much is getting through before you rely on it.</p>
       </div>
     </div>
   </section>
@@ -95,7 +105,7 @@
     <video id="cam" muted playsinline autoplay></video>
     <div id="setup">
       <h2 id="rectitle">Let the screen light your face</h2>
-      <p>The whole screen will shift between soft colours about four times a second. If flicker affects you, use the 3D head.</p>
+      <p>The whole screen will shift between soft colours about four times a second. If flicker affects you, use the 3D head. Use the screen your camera is on, and leave one lamp lit.</p>
       <label class="check"><input id="autoseal" type="checkbox">Seal it when I stop. This adds the clip's fingerprint to a permanent public log. The video stays here.</label>
       <div class="acts"><button class="solid" id="usecam">Use my camera</button><button class="line" id="usehead">Use the 3D head</button></div>
     </div>

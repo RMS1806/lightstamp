@@ -159,6 +159,22 @@ export function lightMap(sig, tpl, path, from = 0, to = sig.n) {
   return out.map((m) => m.map((x) => (total ? Math.max(0, x / total) : 0)));
 }
 
+// The search would rather ride over a short insert than pay for leaving and coming back. This looks again:
+// three seconds in a row that do not follow the light are not part of the take.
+function dropInserts(x, tpl, path) {
+  const W = 6; // hops
+  const out = path.slice();
+  const fits = [];
+  for (let h = 0; h + W <= path.length; h++) {
+    if (path[h] < 0 || path.subarray(h, h + W).some((o) => Math.abs(o - path[h]) > 2)) continue;
+    fits.push({ h, r: x.reduce((s, ch, c) => s + corr(ch, tpl.ch[c], h * HOP, (h + W) * HOP, path[h]), 0) / 4 });
+  }
+  const quality = median(fits.map((f) => f.r));
+  // In weak light an honest three seconds can look this bad, so only judge when the light is good.
+  if (quality > 0.55) for (const f of fits) if (f.r < 0.3) out.fill(-1, f.h, f.h + W);
+  return { path: out, quality };
+}
+
 // Joins equal neighbours of the path into segments on the video's own timeline.
 function toSegments(path, tpl) {
   const segs = [];
@@ -176,17 +192,20 @@ function toSegments(path, tpl) {
 }
 
 export function decode(sig, tpl) {
-  let weights = PRIOR;
-  let fit = align(pool(sig, weights), sig.n, tpl);
+  // Some apps save selfies mirrored, so try both ways round and keep the better one.
+  let [{ weights, fit }] = [PRIOR, PRIOR.map(([l, r]) => [r, l])]
+    .map((w) => ({ weights: w, fit: align(pool(sig, w), sig.n, tpl) }))
+    .sort((a, b) => b.fit.score - a.fit.score);
   if (fit.path.some((o) => o >= 0)) {
     // Second pass listens to the blocks where the light actually landed.
     const map = lightMap(sig, tpl, fit.path);
-    weights = map.map(([l, r]) => [Math.max(0, l - 0.15) ** 2, Math.max(0, r - 0.15) ** 2]);
-    const again = align(pool(sig, weights), sig.n, tpl);
-    if (again.score > fit.score) fit = again;
+    const heard = map.map(([l, r]) => [Math.max(0, l - 0.15) ** 2, Math.max(0, r - 0.15) ** 2]);
+    const again = align(pool(sig, heard), sig.n, tpl);
+    if (again.score > fit.score) [weights, fit] = [heard, again];
   }
-  const map = lightMap(sig, tpl, fit.path);
-  return { path: fit.path, score: fit.score, segments: toSegments(fit.path, tpl), map, read: pool(sig, weights) };
+  const read = pool(sig, weights);
+  const { path, quality } = dropInserts(read, tpl, fit.path);
+  return { path, score: fit.score, quality, segments: toSegments(path, tpl), map: lightMap(sig, tpl, path), read };
 }
 
 // Live meter: how well the last few seconds of camera follow the light now on screen, 0 to 1. t is clock time.

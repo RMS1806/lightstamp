@@ -49,8 +49,8 @@ export async function createHead(canvas, { asCamera = false } = {}) {
         camera.aspect = w / h;
         const tall = w < 720;
         // Moves the head off centre without distorting it: right of the headline, or above it on a phone.
-        camera.setViewOffset(w, h, tall ? 0 : -w * 0.225, tall ? h * 0.27 : -h * 0.02, w, h);
-        camera.position.z = tall ? 7.9 : 4.15;
+        camera.setViewOffset(w, h, tall ? 0 : -w * 0.225, tall ? h * 0.225 : -h * 0.035, w, h);
+        camera.position.z = tall ? 8.6 : w < 1200 ? 4.9 : 4.3;
         camera.updateProjectionMatrix();
       }
       if (asCamera) {

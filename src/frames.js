@@ -30,12 +30,13 @@ export async function readVideo(url, onProgress) {
   const grid = gridReader();
   const frames = [];
   video.playbackRate = 3;
-  await new Promise((ok, no) => {
+  try { await new Promise((ok, no) => {
     // A hidden tab stops delivering frames, so give up only after a long silence.
     let watchdog;
     const alive = () => { clearTimeout(watchdog); watchdog = setTimeout(() => no(new Error('Reading stopped. Keep this tab in front and try again.')), 20000); };
     const step = (_, { mediaTime }) => {
       alive();
+      if (frames.length && mediaTime - frames.at(-1).t > 1) { clearTimeout(watchdog); return no(new Error('Part of the video was skipped while reading. Keep this tab in front and try again.')); }
       if (!frames.length || mediaTime > frames.at(-1).t) frames.push({ t: mediaTime, rgb: grid(video) });
       onProgress?.(Number.isFinite(video.duration) ? mediaTime / video.duration : 0);
       if (mediaTime > MAX_SECONDS) { clearTimeout(watchdog); ok(); } else video.requestVideoFrameCallback(step);
@@ -44,10 +45,11 @@ export async function readVideo(url, onProgress) {
     video.onended = () => { clearTimeout(watchdog); ok(); };
     alive();
     video.play().catch(no);
-  });
-  video.pause();
-  video.removeAttribute('src');
-  video.load();
+  }); } finally {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
   if (frames.length < 24 || frames.at(-1).t - frames[0].t < 5) throw new Error('That clip is too short to read. It needs at least 5 seconds.');
   return frames;
 }
