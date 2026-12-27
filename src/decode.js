@@ -221,11 +221,10 @@ export function strength(frames, rounds) {
   return best;
 }
 
-// Size of the colour swing per block (not just how well it matches), used to see where the light falls.
+// Size of the colour swing per block for the left and right codes, used to see where the light falls.
 function gainMap(sig, tpl, path) {
   return Array.from({ length: COLS * ROWS }, (_, k) => {
-    let best = 0;
-    for (const s of [0, 1]) {
+    return [0, 1].map((s) => {
       let ab = 0;
       let bb = 0;
       for (let h = 0; h < path.length; h++) {
@@ -238,23 +237,35 @@ function gainMap(sig, tpl, path) {
           }
         }
       }
-      best = Math.max(best, bb ? ab / bb : 0);
-    }
-    return best;
+      return bb ? ab / bb : 0;
+    });
   });
 }
 const median = (a) => (a.length ? Float64Array.from(a).sort()[a.length >> 1] : 0);
 
 // A real screen lights a near face far more than the wall behind it. A colour wash laid over a finished
 // video lights everything alike. Returns background swing / face swing: near 0 is natural, near 1 is a wash.
-export function wash(sig, tpl, path, map) {
-  const gain = gainMap(sig, tpl, path);
+export function wash(gains, map) {
+  const gain = gains.map((g) => Math.max(0, ...g));
   const face = gain.filter((_, k) => Math.max(...map[k]) > 0.45 && PRIOR[k][0] + PRIOR[k][1] > 0.4);
   const corners = gain.filter((_, k) => Math.floor(k / COLS) < 5 && (k % COLS < 5 || k % COLS >= COLS - 5));
   const f = median(face);
   return f ? Math.min(1, median(corners) / f) : 0;
 }
 
+// Each half of a real screen is nearer to one side of the face. A plain tint reaches both sides alike.
+// Pools each half of the middle of the picture, because in weak light no single block is reliable.
+export function sides(gains) {
+  const sum = [[0, 0], [0, 0]];
+  gains.forEach((g, k) => {
+    const w = PRIOR[k][0] + PRIOR[k][1];
+    for (const s of [0, 1]) sum[k % COLS < COLS / 2 ? 0 : 1][s] += w * g[s];
+  });
+  const [a, b] = sum.map(([l, r]) => (l - r) / (Math.abs(l) + Math.abs(r) || 1));
+  return Math.abs(a - b);
+}
+
+const FLAT = 0.08; // untouched clips measured 0.22 or more, evenly tinted ones 0.05 or less
 const SPAN = 4; // seconds of light needed to judge a single block
 
 // Areas that carry the light for most of the clip and then lose it: something was laid over them.
@@ -318,8 +329,11 @@ export function examine(sig, tpl) {
   const lit = r.segments.filter((s) => s.filmedAt !== null);
   if (!lit.length) return { ...r, verdict: 'none', holes: [], wash: 0, cuts: [] };
   const holes = findHoles(sig, tpl, r.path);
-  const w = wash(sig, tpl, r.path, r.map);
+  const gains = gainMap(sig, tpl, r.path);
+  const w = wash(gains, r.map);
+  const lean = sides(gains);
+  const flat = lean < FLAT;
   const cuts = r.segments.slice(1).map((s, i) => ({ at: s.start, before: r.segments[i], after: s }));
-  const verdict = w > 0.7 ? 'wash' : holes.length ? 'patched' : cuts.length ? 'cut' : 'whole';
-  return { ...r, verdict, holes, wash: w, cuts };
+  const verdict = flat || w > 0.7 ? 'wash' : holes.length ? 'patched' : cuts.length ? 'cut' : 'whole';
+  return { ...r, verdict, holes, wash: w, lean, flat, cuts };
 }

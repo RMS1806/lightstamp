@@ -135,7 +135,9 @@ async function run(id, mine) {
 function words({ id, plan: p, result: r }) {
   const first = r.segments.find((s) => s.filmedAt !== null);
   if (r.verdict === 'none') return [`No light from ${day(p.claim)}, ${time(p.claim)}`, id === 'redate' ? 'The top band is what was published at that moment. It never appears in this video.' : `Nothing in this video follows the code within a minute of that time. Either it was filmed without Lightstamp, the claimed time is wrong, or the room was too bright.`];
-  if (r.verdict === 'wash') return ['This light looks painted on', `The colours match ${time(first.filmedAt)}, but the wall behind changes as much as the face. A screen mostly lights what is near it, so this is probably a colour wash over a finished video. A very dark room with a wall close behind can look the same.`];
+  if (r.verdict === 'wash') return ['This light looks painted on', r.flat
+    ? `The colours match ${time(first.filmedAt)}, but both sides of the picture get exactly the same light. A real screen lights each side of a face differently, so this is probably a tint over a finished video.`
+    : `The colours match ${time(first.filmedAt)}, but the wall behind changes as much as the face. A screen mostly lights what is near it, so this is probably a tint over a finished video. A very dark room with a wall close behind can look the same.`];
   if (r.verdict === 'patched') return [`Something was pasted in at ${pos(r.holes[0].start)}`, `The rest of the picture follows the code from ${time(first.filmedAt)}. One area stops following it for about ${Math.round(r.holes[0].end - r.holes[0].start)} seconds, so it was probably laid over the video.`];
   if (r.verdict === 'cut') {
     const c = r.cuts[0];
@@ -154,7 +156,8 @@ function words({ id, plan: p, result: r }) {
 // "Filmed" needs both ends: the light for the earliest moment, the seal for the latest.
 function sealedSoon() {
   const lit = shown.result.segments.filter((x) => x.filmedAt !== null).at(-1);
-  return clip.sealed?.time && lit && clip.sealed.time - (lit.filmedAt + lit.end - lit.start) < 120;
+  const after = clip.sealed?.time - (lit?.filmedAt + lit?.end - lit?.start);
+  return shown.id === 'none' && after > -5 && after < 120; // a tampered copy does not inherit the original's seal
 }
 
 function sealWords() {

@@ -2,12 +2,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toLinear, toSrgb } from '../src/code.js';
+import { plan } from '../src/attacks.js';
 import { examine, template, toSignals } from '../src/decode.js';
 import { beacon, film, rng } from './sim.js';
 
 const START = 1798390000.4;
 const rounds = beacon(START - 130, START + 200);
 const tpl = template(START - 60, START + 90, rounds);
+
+test('a tint is caught in a room too dark for the wall to help', () => {
+  // Regression: on the first real clip the wall was nearly black and a tinted copy passed.
+  const frames = film({ start: START - 40, seconds: 25, rounds, screen: 0.5 }).map((f) => {
+    const rgb = f.rgb.slice();
+    for (let k = 0; k < 576; k++) {
+      const face = (((k % 32) + 0.5) / 32 - 0.5) ** 2 / 0.0256 + ((Math.floor(k / 32) + 0.5) / 18 - 0.52) ** 2 / 0.13 < 1.1;
+      if (!face) for (let c = 0; c < 3; c++) rgb[k * 3 + c] *= 0.004;
+    }
+    return { t: f.t, rgb };
+  });
+  const old = examine(toSignals(frames), template(START - 100, START + 45, rounds));
+  assert.equal(old.verdict, 'whole');
+  const fresh = beacon(START + 4900, START + 5100);
+  const p = plan('tint', { frames, map: old.map, rounds: fresh, claim: START - 40, now: START + 5000 });
+  const r = examine(toSignals(p.frames), template(p.claim - 60, p.claim + 85, fresh));
+  assert.ok(r.wash < 0.7);
+  assert.equal(r.verdict, 'wash');
+});
 
 export function webcam(frames, { wb = 1, seconds = 1, jitter = true, blur = 0.35, seed = 3 }) {
   const rand = rng(seed);

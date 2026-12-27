@@ -27,7 +27,7 @@ Open http://localhost:5173. The checker loads with a sample clip, so you can pre
 4. The checker shrinks each frame to a 32 x 18 grid and follows the red/green and blue/green balance of every block. It then searches for the clock time that best explains what it sees, half a second at a time. A cut shows up as a jump in that clock.
 5. It repeats the match for each block. A patch laid over the picture stops following the code while the skin around it carries on.
 
-There is no face detection and no machine learning. The decoder is about 300 lines of plain JavaScript in [`src/decode.js`](src/decode.js).
+There is no face detection and no machine learning. The decoder is about 340 lines of plain JavaScript in [`src/decode.js`](src/decode.js).
 
 ### The seal
 
@@ -45,12 +45,14 @@ Run `npm test` for the checks and `node test/bench.js` for the sweep. The sweep 
 | Weaker light, 2% and 4%, deep skin | 18 of 40 right. At 2% nothing is readable and it says so |
 | Two seconds cut out | 20 of 20 found |
 | Patch pasted over part of the face | 20 of 20 found |
-| Whole picture tinted with the right code | 20 of 20 caught |
+| Whole picture tinted with the right code | 80 of 80 caught |
 | Video with no code in it | 20 of 20 refused |
 
 The weak-light mistakes were untouched clips reported as cut. Deep skin reflects less light, so it needs a brighter screen or a darker room. The meter shows this before you record.
 
-We also ran 150 wrong codes against each of seven video files: the sample clip, a camera test pattern and five generated patterns. None of the 1,050 was accepted. The highest score a wrong code reached was 3.2, and the correct code on the sample clip scored 147. The bar for naming a time is 15.
+We also ran 150 wrong codes against each of eight video files: the sample clip, a real webcam clip, a camera test pattern and five generated patterns. None of the 1,200 was accepted. The highest score a wrong code reached was 3.2, and the correct code on the sample clip scored 147. The bar for naming a time is 15.
+
+The first clip of a real person was filmed in a dark room at about 10 frames a second. It read correctly with a score of 100, and the cut, paste, date and tint attacks on it were all caught.
 
 The sample clip still gave the right second after we shrank it to 640 x 360 at 15 frames a second with heavy compression, and after we mirrored it.
 
@@ -61,6 +63,7 @@ The sample clip still gave the right second after we shrank it to 640 x 360 at 1
 - **It missed ten seconds of someone else.** Footage spliced into the middle passed as one take, because the search preferred to ride over it. Any three seconds that ignore the light now break the take.
 - **It could not read a mirrored selfie.** The first sample passed mirrored by luck and the second did not. The checker now tries both ways round.
 - **Tinting an old video worked.** Anyone can wash old footage in today's colours. The checker now compares the face with the wall behind it, because a real screen lights the near thing much more.
+- **Then a real face broke that fix.** In a dark room the wall was nearly black, so there was nothing to compare, and a tinted copy passed. The checker now also compares the two sides of the picture. Each half of a real screen lights one side more, and a tint reaches both the same.
 - **A careful relight still works.** Tinting only the face gets past the light check. We left that attack in the app, and it is the reason the seal exists.
 
 ## Limits
@@ -70,7 +73,7 @@ The sample clip still gave the right second after we shrank it to 640 x 360 at 1
 - It does not check the sound, so a dubbed voice would pass. Inserts under about three seconds, very short cuts and small edits can also slip through.
 - A very dark room with a wall close behind can look like a tinted video. Leave one lamp on.
 - It does not say who is in the video or whether they are telling the truth.
-- Skin tones, rooms and webcam colour correction have been tested in a simulator, not yet on a range of people.
+- Skin tones, rooms and webcam colour correction have been tested in a simulator and on one real person, not yet on a range of people.
 - The app trusts drand's relays over HTTPS and does not check their signatures itself.
 - The screen changes about four times a second at constant luminance, which is at most two flashes a second and under the WCAG limit of three. That is not a medical guarantee. If flicker affects you, use the 3D head and hold the light still.
 
