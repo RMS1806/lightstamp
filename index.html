@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightstamp: prove when a video was filmed</title>
+<meta name="description" content="Your screen lights your face with a colour code nobody could have known three seconds earlier. The video keeps it, and anyone can read the time back.">
+<meta name="theme-color" content="#15121c">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<a class="skip" href="#bench">Skip to the video checker</a>
+<header class="bar">
+  <a class="mark" href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ml" d="M12 1a11 11 0 0 0 0 22z"/><path class="mr" d="M12 1a11 11 0 0 1 0 22z"/></svg>Lightstamp</a>
+  <button id="hold" class="quiet" aria-pressed="false">Hold the light still</button>
+</header>
+<main id="top">
+  <section class="hero" aria-labelledby="title">
+    <canvas id="head" role="img" aria-label="A plaster head lit from both sides by the colours the beacon is publishing right now"></canvas>
+    <div class="say">
+      <h1 id="title">Prove when your video was filmed</h1>
+      <p>Your screen lights your face with a colour code that nobody on Earth could have known three seconds earlier. The video keeps the light, so anyone can read the time back from it.</p>
+      <div class="acts"><button class="solid" data-record>Record a clip</button><a class="line" href="#bench">Check a video</a></div>
+    </div>
+    <figure class="now"><canvas id="tape" aria-hidden="true"></canvas><figcaption><span id="clock">Reaching the beacon</span><span id="round"></span></figcaption></figure>
+  </section>
+
+  <section class="how" aria-labelledby="how">
+    <h2 id="how" class="sr">How it works</h2>
+    <p>Every three seconds a public network publishes a random number. This one just now: <b id="hex" class="hex">waiting</b></p>
+    <p>Your screen turns it into two colours, one for each side of your face: <span class="sw" id="swl"></span><span class="sw" id="swr"></span></p>
+    <p>Your skin reflects them, the camera records them, and the video now carries its own clock.</p>
+  </section>
+
+  <section class="bench" id="bench" aria-labelledby="benchtitle">
+    <div class="benchhead">
+      <h2 id="benchtitle">Now try to fool it</h2>
+      <p id="source">This is the sample clip: a 3D head, filmed by the app under real beacon light. Use your own for the full effect.</p>
+      <div class="acts"><button class="solid light" data-record>Record a clip</button><label class="line light">Check a video<input id="file" type="file" accept="video/*"></label></div>
+    </div>
+    <form id="claimform" hidden>
+      <label for="claim">When does it claim to have started filming?</label>
+      <input id="claim" type="datetime-local" step="1" required>
+      <button class="solid light">Read the light</button>
+    </form>
+    <div class="verdict" id="verdict" hidden><div aria-live="polite"><h3></h3><p></p><p class="sealline"></p></div><div class="acts"><button id="save" class="line light" hidden>Save the video</button><button id="sealnow" class="line light" hidden>Seal it now</button></div></div>
+    <div class="work">
+      <div class="stage">
+        <canvas id="view" width="1280" height="720" role="img" aria-label="The clip being checked"></canvas>
+        <p id="busy" role="status"></p>
+      </div>
+      <div class="attacks" role="group" aria-label="Ways to tamper with this clip">
+        <button data-attack="none" aria-pressed="true"><b>Leave it alone</b><span>The clip as it was filmed</span></button>
+        <button data-attack="cut" aria-pressed="false"><b>Cut 4 seconds out</b><span>Make someone skip a sentence</span></button>
+        <button data-attack="paste" aria-pressed="false"><b>Paste over the mouth</b><span>Use a patch from another moment</span></button>
+        <button data-attack="redate" aria-pressed="false"><b>Lie about the day</b><span>Say it was filmed 24 hours earlier</span></button>
+        <button data-attack="tint" aria-pressed="false"><b>Tint it with today's code</b><span>Wash old footage in the newest light</span></button>
+        <button data-attack="relight" aria-pressed="false"><b>Relight only the face</b><span>The careful forgery</span></button>
+      </div>
+    </div>
+    <div class="ctrl">
+      <button id="play" class="round" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l14 8-14 8z"/></svg></button>
+      <div class="track"><canvas id="read" aria-hidden="true"></canvas><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position in the clip"></div>
+    </div>
+    <div class="legend"><p>Top band: what the beacon published. Bottom band: what came back off the face.</p><label class="check"><input id="only" type="checkbox" checked>Show only where the light landed</label></div>
+  </section>
+
+  <section class="limits" aria-labelledby="limitstitle">
+    <h2 id="limitstitle">What it can and cannot tell you</h2>
+    <div class="two">
+      <div>
+        <h3>The light says "not before"</h3>
+        <p>Nobody can film with a number that has not been published yet. The beacon is run by many independent organisations, so no single one of them can choose or predict it.</p>
+        <h3>The seal says "not after"</h3>
+        <p>Once a number is public, a skilled forger could paint it onto an old video. So when you stop recording, Lightstamp can put the file's fingerprint in a public log with its own clock. That leaves a forger seconds, not years. The video itself never leaves your computer.</p>
+      </div>
+      <div>
+        <h3>It does not say "true"</h3>
+        <p>It tells you when a clip was filmed and whether it was altered afterwards. It cannot tell you whether the person is honest, or who they are.</p>
+        <h3>It needs a screen near a face</h3>
+        <p>Sit within arm's length, turn the brightness up and dim the room. Bright daylight drowns the code. The meter shows how much is getting through before you rely on it.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Built on ideas from noise-coded illumination (Cornell, 2025), active illumination for video calls (Gerstner and Farid, 2022), Truth Beam, and the time-bracketing work of Bennett, DiVincenzo and Linsker. Randomness from drand. Seals from Sigstore.</p>
+  <p>Head scan: "Infinite" by Lee Perry-Smith, CC BY 3.0. Typeface: Special Gothic, OFL.</p>
+</footer>
+
+<dialog id="rec" aria-labelledby="rectitle">
+  <div class="half" id="hl"></div><div class="half" id="hr"></div>
+  <div class="panel">
+    <video id="cam" muted playsinline autoplay></video>
+    <div id="setup">
+      <h2 id="rectitle">Let the screen light your face</h2>
+      <p>The whole screen will shift between soft colours about four times a second. If flicker affects you, use the 3D head.</p>
+      <label class="check"><input id="autoseal" type="checkbox">Seal it when I stop. This adds the clip's fingerprint to a permanent public log. The video stays here.</label>
+      <div class="acts"><button class="solid" id="usecam">Use my camera</button><button class="line" id="usehead">Use the 3D head</button></div>
+    </div>
+    <div id="rolling" hidden>
+      <p class="prompt" id="prompt">Say what you want on the record</p>
+      <div class="meter"><span>Light reaching the camera</span><meter id="meter" min="0" max="1" low="0.3" high="0.5" optimum="1" value="0"></meter><b id="metertext" role="status">Measuring</b></div>
+      <div class="acts"><button class="solid" id="go">Start recording</button></div>
+    </div>
+    <p class="error" id="recerror" role="alert"></p>
+    <button class="quiet" id="closerec">Close</button>
+  </div>
+</dialog>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
